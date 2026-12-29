@@ -13,6 +13,7 @@ import org.compiere.model.MBPartner;
 import org.compiere.model.MNote;
 import org.compiere.model.MMessage;
 import org.compiere.model.MRequest;
+import org.compiere.model.MSysConfig;
 import org.compiere.model.MUser;
 import org.compiere.model.X_R_Request;
 import org.compiere.util.CLogger;
@@ -27,6 +28,8 @@ import com.cdsoftware.requestprocessor.model.MRequestMailTemplate;
 public class RequestUpdateMailTemplateEvent extends RequestSendEmailEventDelegate {
 
 	private static final CLogger log = CLogger.getCLogger(RequestUpdateMailTemplateEvent.class);
+
+	private static final String SYSCONFIG_SEND_UPDATE_EMAIL = "CDS_REQUEST_SEND_UPDATE_EMAIL";
 
 	private static final String VARIABLE_ORIGINAL_SUBJECT = "OriginalSubject";
 	private static final String VARIABLE_REQUEST_UPDATE_MESSAGE = "RequestUpdateMessage";
@@ -44,6 +47,14 @@ public class RequestUpdateMailTemplateEvent extends RequestSendEmailEventDelegat
 			return;
 
 		MRequest request = new MRequest(Env.getCtx(), eventData.getRequestID(), null);
+		int clientId = !request.is_new() ? request.getAD_Client_ID() : eventData.getClient().getAD_Client_ID();
+		int orgId = !request.is_new() ? request.getAD_Org_ID() : 0;
+		if (!MSysConfig.getBooleanValue(SYSCONFIG_SEND_UPDATE_EMAIL, true, clientId, orgId)) {
+			log.fine("Request update email disabled by SysConfig " + SYSCONFIG_SEND_UPDATE_EMAIL
+				+ " for requestId=" + eventData.getRequestID());
+			return;
+		}
+
 		CDSMailText mailText = getMailText(request);
 		if (mailText == null) {
 			sendEmail(eventData, eventData.getSubject(), eventData.getMessage(), eventData.isHtml());
